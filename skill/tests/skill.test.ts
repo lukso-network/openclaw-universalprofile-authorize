@@ -153,6 +153,8 @@ const {
       keyManagerAddress: '0xKMAddress',
       transactionHash: '0xtxhash',
       blockNumber: 100,
+      factoryAddress: '0xFactoryV2',
+      deploymentCalldata: '0xcalldata',
     }),
     mockComputeDeploymentAddresses: vi.fn().mockResolvedValue({
       upAddress: '0xComputedUP',
@@ -454,6 +456,8 @@ beforeEach(() => {
     keyManagerAddress: '0xKMAddress',
     transactionHash: '0xtxhash',
     blockNumber: 100,
+    factoryAddress: '0xFactoryV2',
+    deploymentCalldata: '0xcalldata',
   });
   mockComputeDeploymentAddresses.mockResolvedValue({
     upAddress: '0xComputedUP',
@@ -806,7 +810,10 @@ describe('deployProfile', () => {
     const result = await skill.deployProfile();
     expect(mockGenerateSalt).toHaveBeenCalled();
     expect(mockDeployUniversalProfile).toHaveBeenCalled();
-    expect(mockSetUPConfig).toHaveBeenCalledWith('0xUPAddress', '0xKMAddress');
+    expect(mockSetUPConfig).toHaveBeenCalledWith('0xUPAddress', '0xKMAddress', {
+      factoryAddress: '0xFactoryV2',
+      calldata: '0xcalldata',
+    });
     expect(result.upAddress).toBe('0xUPAddress');
     expect(result.keyManagerAddress).toBe('0xKMAddress');
     expect(result.transactionHash).toBe('0xtxhash');

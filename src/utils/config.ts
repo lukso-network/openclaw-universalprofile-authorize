@@ -5,7 +5,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { NETWORKS, DEFAULT_NETWORK, DEFAULTS } from './constants.js';
-import { SkillConfig, UniversalProfileError, ERROR_CODES } from '../types/index.js';
+import {
+  SkillConfig,
+  ProfileDeploymentRecord,
+  UniversalProfileError,
+  ERROR_CODES,
+} from '../types/index.js';
 
 // ==================== PATHS ====================
 
@@ -207,11 +212,36 @@ export function hasControllerKey(): boolean {
 /**
  * Set UP addresses in config
  */
-export function setUPConfig(upAddress: string, keyManagerAddress: string): void {
+export function setUPConfig(
+  upAddress: string,
+  keyManagerAddress: string,
+  deployment?: ProfileDeploymentRecord
+): void {
+  // The stored LSP23 factory + calldata of a profile are write-once: keep them
+  // for the same profile, and never replace them with different values.
+  const existing = loadConfig().universalProfile;
+  const stored =
+    existing?.address?.toLowerCase() === upAddress.toLowerCase() ? existing.deployment : undefined;
+
+  if (
+    stored &&
+    deployment &&
+    (stored.factoryAddress.toLowerCase() !== deployment.factoryAddress.toLowerCase() ||
+      stored.calldata.toLowerCase() !== deployment.calldata.toLowerCase())
+  ) {
+    throw new UniversalProfileError(
+      'A different LSP23 deployment is already stored for this profile. Stored factory and calldata are never overwritten.',
+      ERROR_CODES.DEPLOYMENT_FAILED,
+      { address: upAddress }
+    );
+  }
+
+  const record = stored ?? deployment;
   updateConfig({
     universalProfile: {
       address: upAddress,
       keyManager: keyManagerAddress,
+      ...(record && { deployment: record }),
     },
   });
 }

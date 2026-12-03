@@ -67,6 +67,10 @@ export interface DeploymentResult {
   keyManagerAddress: string;
   transactionHash: string;
   blockNumber: number;
+  /** LSP23 factory the profile was created with. Store it with the profile; never replace it. */
+  factoryAddress: string;
+  /** Exact `deployERC1167Proxies` calldata. Store it with the profile for cross-chain deployments. */
+  deploymentCalldata: string;
 }
 
 // ==================== PERMISSIONS ====================
@@ -259,6 +263,8 @@ export interface SkillConfig {
   universalProfile?: {
     address: string;
     keyManager: string;
+    /** LSP23 deployment of this profile. Write-once; missing = created with V1 (derived at read time). */
+    deployment?: ProfileDeploymentRecord;
   };
   controllerKey?: {
     address: string;
@@ -284,6 +290,13 @@ export interface SkillConfig {
   tokens: {
     known: Record<string, string>;
   };
+}
+
+export interface ProfileDeploymentRecord {
+  /** LSP23 factory the profile was created with. Never overwritten. */
+  factoryAddress: string;
+  /** Exact `deployERC1167Proxies` calldata. Never overwritten. */
+  calldata: string;
 }
 
 export interface NetworkContracts {

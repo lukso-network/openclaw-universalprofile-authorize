@@ -843,6 +843,47 @@ describe('setUPConfig', () => {
     expect(parsed.universalProfile.address).toBe(upAddr);
     expect(parsed.universalProfile.keyManager).toBe(kmAddr);
   });
+
+  const UP = '0x1111111111111111111111111111111111111111';
+  const KM = '0x2222222222222222222222222222222222222222';
+  const V1 = '0x2300000A84D25dF63081feAa37ba6b62C4c89a30';
+  const V2 = '0x2302222D55e2087a5e092E57e1D35Ed24C4123E3';
+
+  function storedConfig(universalProfile: unknown) {
+    mockedExistsSync.mockReturnValue(true);
+    mockedReadFileSync.mockReturnValue(JSON.stringify({ universalProfile }));
+  }
+
+  function written() {
+    const calls = mockedWriteFileSync.mock.calls;
+    return JSON.parse(calls[calls.length - 1][1] as string);
+  }
+
+  it('stores the factory and calldata a new profile was created with', () => {
+    setUPConfig(UP, KM, { factoryAddress: V2, calldata: '0x6a66a753aa' });
+    expect(written().universalProfile.deployment).toEqual({ factoryAddress: V2, calldata: '0x6a66a753aa' });
+  });
+
+  it('keeps the stored factory and calldata when the same profile is set again', () => {
+    storedConfig({ address: UP, keyManager: KM, deployment: { factoryAddress: V1, calldata: '0x6a66a753bb' } });
+    setUPConfig(UP, KM);
+    expect(written().universalProfile.deployment).toEqual({ factoryAddress: V1, calldata: '0x6a66a753bb' });
+  });
+
+  it('never overwrites a stored factory (no upgrade of V1 to V2)', () => {
+    storedConfig({ address: UP, keyManager: KM, deployment: { factoryAddress: V1, calldata: '0x6a66a753bb' } });
+    mockedWriteFileSync.mockClear();
+    expect(() => setUPConfig(UP, KM, { factoryAddress: V2, calldata: '0x6a66a753bb' })).toThrow(
+      'never overwritten'
+    );
+    expect(mockedWriteFileSync).not.toHaveBeenCalled();
+  });
+
+  it('does not invent a factory for a legacy profile without one', () => {
+    storedConfig({ address: UP, keyManager: KM });
+    setUPConfig(UP, KM);
+    expect(written().universalProfile.deployment).toBeUndefined();
+  });
 });
 
 // ==================== SET CONTROLLER KEY CONFIG ====================

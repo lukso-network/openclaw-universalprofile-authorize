@@ -29,6 +29,8 @@ import {
   NETWORKS,
   DATA_KEYS,
   PERMISSIONS,
+  LSP23_FACTORY_V1,
+  LSP23_FACTORY_V2,
 } from '../../src/utils/constants.js';
 
 import type { DeploymentConfig } from '../../src/types/index.js';
@@ -609,7 +611,7 @@ describe('computeDeploymentAddresses', () => {
     await computeDeploymentAddresses(config, mockProvider);
 
     expect(mockContractConstructor).toHaveBeenCalledWith(
-      MAINNET_CONFIG.contracts.LSP23_LINKED_CONTRACTS_FACTORY,
+      MAINNET_CONFIG.contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2,
       expect.anything(),
       mockProvider
     );
@@ -667,7 +669,7 @@ describe('computeDeploymentAddresses', () => {
     expect(result.upAddress).toBe(FAKE_UP_ADDRESS);
     expect(result.keyManagerAddress).toBe(FAKE_KM_ADDRESS);
     expect(mockContractConstructor).toHaveBeenCalledWith(
-      NETWORKS['lukso-testnet'].contracts.LSP23_LINKED_CONTRACTS_FACTORY,
+      NETWORKS['lukso-testnet'].contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2,
       expect.anything(),
       mockProvider
     );
@@ -679,6 +681,7 @@ describe('computeDeploymentAddresses', () => {
 describe('deployUniversalProfile', () => {
   const FAKE_TX_HASH = '0x' + 'ab'.repeat(32);
   const FAKE_BLOCK_NUMBER = 42;
+  const FAKE_DEPLOY_CALLDATA = '0x6a66a753' + 'cd'.repeat(32);
 
   beforeEach(() => {
     mockContractConstructor.mockReset();
@@ -709,6 +712,7 @@ describe('deployUniversalProfile', () => {
 
     const tx = deployResult ?? {
       hash: FAKE_TX_HASH,
+      data: FAKE_DEPLOY_CALLDATA,
       wait: vi.fn().mockResolvedValue(receipt),
     };
 
@@ -757,7 +761,23 @@ describe('deployUniversalProfile', () => {
       keyManagerAddress: FAKE_KM_ADDRESS,
       transactionHash: FAKE_TX_HASH,
       blockNumber: FAKE_BLOCK_NUMBER,
+      factoryAddress: MAINNET_CONFIG.contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2,
+      deploymentCalldata: FAKE_DEPLOY_CALLDATA,
     });
+  });
+
+  it('should create new profiles with the LSP23 factory V2, never V1', async () => {
+    const factory = makeMockFactory();
+    mockContractConstructor.mockImplementation(() => factory);
+
+    const result = await deployUniversalProfile(makeMockSigner('0x'), makeDeploymentConfig());
+
+    expect(result.factoryAddress).toBe(LSP23_FACTORY_V2);
+    expect(mockContractConstructor).not.toHaveBeenCalledWith(
+      LSP23_FACTORY_V1,
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it('should call deployERC1167Proxies with the correct value option', async () => {
@@ -831,7 +851,7 @@ describe('deployUniversalProfile', () => {
     await deployUniversalProfile(signer, config);
 
     expect(mockContractConstructor).toHaveBeenCalledWith(
-      MAINNET_CONFIG.contracts.LSP23_LINKED_CONTRACTS_FACTORY,
+      MAINNET_CONFIG.contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2,
       expect.anything(),
       signer
     );

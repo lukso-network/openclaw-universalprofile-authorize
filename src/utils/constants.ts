@@ -13,7 +13,10 @@ export interface NetworkConfig {
   relayerUrl: string | null;
   contracts: {
     LSP16_UNIVERSAL_FACTORY: string;
+    /** LSP23 factory V1: existing profiles only (see LSP23_FACTORY_V1). */
     LSP23_LINKED_CONTRACTS_FACTORY: string;
+    /** LSP23 factory V2: used for new profiles (see LSP23_FACTORY_V2). */
+    LSP23_LINKED_CONTRACTS_FACTORY_V2: string;
     UP_IMPLEMENTATION: string;
     KEY_MANAGER_IMPLEMENTATION: string;
     UP_POST_DEPLOYMENT_MODULE: string;
@@ -23,6 +26,24 @@ export interface NetworkConfig {
     MARKETPLACE: string | null;
   };
 }
+
+// ==================== LSP23 LINKED CONTRACTS FACTORY ====================
+
+/**
+ * LSP23 Linked Contracts Factory V1. **Existing profiles only.**
+ * Its proxy salt does not commit to the primary contract's initialization calldata,
+ * so a predicted address can be occupied with a different initialization.
+ * A profile created with V1 keeps V1 forever (its address depends on the factory),
+ * e.g. when it is redeployed on another chain.
+ */
+export const LSP23_FACTORY_V1 = '0x2300000A84D25dF63081feAa37ba6b62C4c89a30';
+
+/**
+ * LSP23 Linked Contracts Factory V2. Used for **new profiles**.
+ * Same ABI/events as V1; the proxy salt also commits to the primary initialization calldata.
+ * Same address on every chain where it is deployed (currently LUKSO mainnet 42 and testnet 4201).
+ */
+export const LSP23_FACTORY_V2 = '0x2302222D55e2087a5e092E57e1D35Ed24C4123E3';
 
 export const NETWORKS: Record<string, NetworkConfig> = {
   'lukso-mainnet': {
@@ -34,6 +55,7 @@ export const NETWORKS: Record<string, NetworkConfig> = {
     contracts: {
       LSP16_UNIVERSAL_FACTORY: '0x1600016e23e25D20CA8759338BfB8A8d11563C4e',
       LSP23_LINKED_CONTRACTS_FACTORY: '0x2300000A84D25dF63081feAa37ba6b62C4c89a30',
+      LSP23_LINKED_CONTRACTS_FACTORY_V2: '0x2302222D55e2087a5e092E57e1D35Ed24C4123E3',
       UP_IMPLEMENTATION: '0x3024D38EA2F6e66C60D8B6E94FCAa2cf60A74487',
       KEY_MANAGER_IMPLEMENTATION: '0x2Fe3AeD98684E7351aD2D408A43cE09a738BF8a4',
       UP_POST_DEPLOYMENT_MODULE: '0x000000000066093407b6704B89793beFfD0D8F00',
@@ -52,6 +74,7 @@ export const NETWORKS: Record<string, NetworkConfig> = {
     contracts: {
       LSP16_UNIVERSAL_FACTORY: '0x1600016e23e25D20CA8759338BfB8A8d11563C4e',
       LSP23_LINKED_CONTRACTS_FACTORY: '0x2300000A84D25dF63081feAa37ba6b62C4c89a30',
+      LSP23_LINKED_CONTRACTS_FACTORY_V2: '0x2302222D55e2087a5e092E57e1D35Ed24C4123E3',
       UP_IMPLEMENTATION: '0x3024D38EA2F6e66C60D8B6E94FCAa2cf60A74487',
       KEY_MANAGER_IMPLEMENTATION: '0x2Fe3AeD98684E7351aD2D408A43cE09a738BF8a4',
       UP_POST_DEPLOYMENT_MODULE: '0x000000000066093407b6704B89793beFfD0D8F00',
