@@ -143,8 +143,9 @@ export async function computeDeploymentAddresses(
     );
   }
 
+  // New profiles always use the LSP23 factory V2 (V1 is for existing profiles only)
   const factory = new Contract(
-    networkConfig.contracts.LSP23_LINKED_CONTRACTS_FACTORY,
+    networkConfig.contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2,
     LSP23_ABI,
     provider
   );
@@ -184,11 +185,9 @@ export async function deployUniversalProfile(
     );
   }
 
-  const factory = new Contract(
-    networkConfig.contracts.LSP23_LINKED_CONTRACTS_FACTORY,
-    LSP23_ABI,
-    signer
-  );
+  // New profiles always use the LSP23 factory V2 (V1 is for existing profiles only)
+  const factoryAddress = networkConfig.contracts.LSP23_LINKED_CONTRACTS_FACTORY_V2;
+  const factory = new Contract(factoryAddress, LSP23_ABI, signer);
 
   const { primaryContractDeploymentInit, secondaryContractDeploymentInit } =
     prepareDeploymentParams(config, networkConfig);
@@ -240,6 +239,10 @@ export async function deployUniversalProfile(
     keyManagerAddress: predictedKM,
     transactionHash: receipt.hash,
     blockNumber: receipt.blockNumber,
+    // Store both with the profile: later cross-chain deployments must replay
+    // exactly this calldata on exactly this factory.
+    factoryAddress,
+    deploymentCalldata: tx.data,
   };
 }
 

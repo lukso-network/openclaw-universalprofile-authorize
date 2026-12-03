@@ -154,26 +154,52 @@ Validity timestamps: `(startTimestamp << 128) | endTimestamp`. Use `0` for no re
 
 ## Cross-Chain Deployment (LSP23)
 
-UPs can be redeployed at the same address on other chains by replaying the original LSP23 factory calldata.
+UPs can be redeployed at the same address on other chains by replaying the original LSP23 factory calldata **on the same factory the profile was created with**.
 
-### Factory & Implementations (identical addresses on LUKSO, Base, Ethereum)
+### Factories: a profile keeps its factory forever
 
-| Contract | Address |
-|---|---|
-| LSP23 Factory | `0x2300000A84D25dF63081feAa37ba6b62C4c89a30` |
-| UniversalProfileInit v0.14.0 | `0x3024D38EA2434BA6635003Dc1BDC0daB5882ED4F` |
-| LSP6KeyManagerInit v0.14.0 | `0x2Fe3AeD98684E7351aD2D408A43cE09a738BF8a4` |
-| PostDeploymentModule | `0x000000000066093407b6704B89793beFfD0D8F00` |
+| Contract | Address | Use |
+|---|---|---|
+| LSP23 Factory V1 | `0x2300000A84D25dF63081feAa37ba6b62C4c89a30` | **Existing profiles only** (every profile created before V2) |
+| LSP23 Factory V2 | `0x2302222D55e2087a5e092E57e1D35Ed24C4123E3` | **New profiles** |
+| UniversalProfileInit v0.14.0 | `0x3024D38EA2434BA6635003Dc1BDC0daB5882ED4F` | |
+| LSP6KeyManagerInit v0.14.0 | `0x2Fe3AeD98684E7351aD2D408A43cE09a738BF8a4` | |
+| PostDeploymentModule | `0x000000000066093407b6704B89793beFfD0D8F00` | |
+
+- A UP's address depends on the factory that created it. **Never assume V1 or V2, and never switch factories**: bringing a V1 profile to another chain always uses V1 with its original calldata; a V2 profile always uses V2.
+- V1's address salt ignores the UP's initialization calldata, so on a chain where your profile does not exist yet, someone else can occupy your V1 address with a different initialization. V2 fixes this; that is why new profiles use V2.
+- V2 has the same ABI and events as V1. It is deployed **only on LUKSO mainnet (42) and testnet (4201)** so far. Anyone can deploy it on another chain at the same address (data in `packages/lsp23-contracts/README.md` of lukso-network/lsp-smart-contracts). If V2 is missing on a target chain, a V2 profile cannot go there yet; do not use V1 instead.
+
+### Where the factory comes from
+
+`commands/cross-chain-deploy-data.js` reads the profile's original `DeployedERC1167Proxies` event, querying **both** factories, and uses the log's `address` as the factory. It rebuilds the exact `deployERC1167Proxies` calldata from the event and checks that this factory + calldata reproduce the UP and Key Manager addresses. If the event's UP initialization is not `initialize(0x000000000066093407b6704B89793beFfD0D8F00)`, the command stops: on that chain the address may have been taken by someone else, and the data is neither used nor saved.
+
+The factory and calldata are then stored per profile in the skill config (`~/.openclaw/skills/universal-profile/config.json` → `deployments[<upAddress>]`). Stored records are write-once: they are never overwritten, migrated or "upgraded". A stored record always wins over defaults; if it disagrees with the on-chain event the command stops. A legacy record without `factoryAddress` means V1.
 
 ### Workflow
-1. Retrieve original deployment calldata: `node commands/cross-chain-deploy-data.js <upAddress> [--verify]`
-2. Fund controller with ETH on target chain
-3. Submit same calldata to factory: `wallet.sendTransaction({ to: factoryAddress, data: calldata, value: 0n })`
-4. Authorize controller on new chain via [Authorization UI](https://openclaw.universalprofile.cloud) (permissions are per-chain)
+1. Retrieve and check deployment data: `node commands/cross-chain-deploy-data.js <upAddress> [--chain lukso|lukso-testnet] --verify [--json]`
+2. Read the result for each target chain:
+   - `deployable`: the address is free and the profile's factory, implementations and module exist.
+   - `already-deployed`: code already exists there and passed the adoption check (below). Nothing to send.
+   - `taken`: **the address is taken on that chain by a deployment that does not match the profile. Tell the user plainly and do not use that address there.**
+   - `missing-contracts` / `unverified`: do not deploy there (factory missing, or the chain could not be checked).
+3. Fund the controller on the target chain.
+4. Submit exactly the returned calldata to the returned factory, with the returned value (primary + secondary `fundingAmount`; usually `0`): `wallet.sendTransaction({ to: result.factoryAddress, data: result.calldata, value: BigInt(result.value) })`
+5. Authorize the controller on the new chain via the [Authorization UI](https://openclaw.universalprofile.cloud) (permissions are per-chain).
+
+### Adoption check (code already at the address)
+Before treating existing code at the profile address on a target chain as the user's profile, all of these must hold:
+- that chain has exactly one `DeployedERC1167Proxies` event for the address, emitted by the profile's factory, with the profile's Key Manager;
+- its `primaryContractDeploymentInit.initializationCalldata` is byte-identical to `initialize(0x000000000066093407b6704B89793beFfD0D8F00)` and to the profile's original deployment;
+- `pendingOwner()` on the UP returns `0x0000000000000000000000000000000000000000`.
+
+State checks alone (`owner()`, permissions) are not enough. If the event cannot be read (e.g. RPC log-range limits) the address is treated as taken.
 
 ### Limitations
 - Legacy UPs (pre-LSP23, old lsp-factory) have no deployment events
-- Determinism requires identical salt + implementations + init data
+- Profiles deployed with LSP23 `deployContracts` (non-proxy) are not supported by the command
+- Public RPCs with log-range limits (LUKSO testnet, Base, Ethereum) cannot look up events from block 0: the source lookup fails and the adoption check fails closed
+- Determinism requires identical factory + salt + implementations + init data
 
 ## LSP Ecosystem
 

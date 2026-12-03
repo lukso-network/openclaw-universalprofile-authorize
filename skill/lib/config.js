@@ -6,7 +6,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
-import { CHAINS } from './constants.js';
+import { CHAINS, FACTORY_ADDRESSES } from './constants.js';
 
 /**
  * Default configuration
@@ -223,6 +223,89 @@ export async function saveProfileConfig(chainId, profile) {
   await saveConfig(config);
 }
 
+// ==================== LSP23 DEPLOYMENT RECORDS ====================
+//
+// Per-profile LSP23 deployment data: the factory the profile was created with and
+// the exact deployment calldata. Cross-chain deployments replay exactly this.
+// Records are write-once: a stored factory or calldata is never overwritten,
+// migrated, normalised or "upgraded". A legacy record without `factoryAddress`
+// means V1; that is derived at read time and never written back.
+
+const DEPLOYMENT_RECORD_FIELDS = [
+  'upAddress',
+  'keyManagerAddress',
+  'factoryAddress',
+  'calldata',
+  'value',
+  'sourceChainId',
+  'txHash',
+  'blockNumber',
+];
+
+/**
+ * Get the stored LSP23 deployment record of a profile, exactly as stored.
+ * @param {Object} config - Configuration object
+ * @param {string} upAddress - Universal Profile address
+ * @returns {Object|null} Stored record or null
+ */
+export function getDeploymentRecord(config, upAddress) {
+  return config?.deployments?.[upAddress.toLowerCase()] || null;
+}
+
+/**
+ * Return a new config with the LSP23 deployment record of a profile added.
+ * Write-once: if a record exists, its factory and calldata must be identical,
+ * otherwise this throws and nothing is changed.
+ * @param {Object} config - Configuration object
+ * @param {Object} record - Deployment record (upAddress, factoryAddress, calldata required)
+ * @returns {{ config: Object, saved: boolean }} `saved` is false if an identical record already existed
+ */
+export function addDeploymentRecord(config, record) {
+  if (!record?.upAddress || !record.factoryAddress || !record.calldata) {
+    throw new Error('Deployment record requires upAddress, factoryAddress and calldata');
+  }
+
+  const key = record.upAddress.toLowerCase();
+  const existing = config.deployments?.[key];
+
+  if (existing) {
+    // Missing factory in a legacy record = V1, derived at read time (never written back)
+    const existingFactory = (existing.factoryAddress || FACTORY_ADDRESSES.LSP23_LINKED_CONTRACTS_FACTORY).toLowerCase();
+    if (
+      existingFactory !== record.factoryAddress.toLowerCase() ||
+      existing.calldata?.toLowerCase() !== record.calldata.toLowerCase()
+    ) {
+      throw new Error(
+        `A different LSP23 deployment record is already stored for ${record.upAddress}. ` +
+        'Stored factory and calldata are never overwritten.'
+      );
+    }
+    return { config, saved: false };
+  }
+
+  const stored = {};
+  for (const field of DEPLOYMENT_RECORD_FIELDS) {
+    if (record[field] !== undefined && record[field] !== null) stored[field] = record[field];
+  }
+  stored.savedAt = new Date().toISOString();
+
+  return {
+    config: { ...config, deployments: { ...(config.deployments || {}), [key]: stored } },
+    saved: true,
+  };
+}
+
+/**
+ * Store the LSP23 deployment record of a profile (write-once, see addDeploymentRecord).
+ * @param {Object} record - Deployment record
+ * @returns {Promise<boolean>} true if written, false if an identical record already existed
+ */
+export async function saveDeploymentRecord(record) {
+  const { config, saved } = addDeploymentRecord(await loadConfig(), record);
+  if (saved) await saveConfig(config);
+  return saved;
+}
+
 /**
  * Validate configuration
  * @param {Object} config - Configuration to validate
@@ -315,6 +398,9 @@ export default {
   getChainConfig,
   getProfileConfig,
   saveProfileConfig,
+  getDeploymentRecord,
+  addDeploymentRecord,
+  saveDeploymentRecord,
   validateConfig,
   formatConfig,
 };

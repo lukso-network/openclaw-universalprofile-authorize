@@ -193,8 +193,12 @@ export class UniversalProfileSkill {
 
     const result = await deployUniversalProfile(this.wallet!, config);
 
-    // Update config with new UP addresses
-    setUPConfig(result.upAddress, result.keyManagerAddress);
+    // Update config with new UP addresses, and store the factory + exact calldata
+    // the profile was created with (used for later cross-chain deployments)
+    setUPConfig(result.upAddress, result.keyManagerAddress, {
+      factoryAddress: result.factoryAddress,
+      calldata: result.deploymentCalldata,
+    });
 
     return result;
   }

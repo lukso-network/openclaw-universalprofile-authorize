@@ -170,10 +170,30 @@ export const CHAINS = {
 
 /**
  * Factory contract addresses (deterministic across chains)
+ *
+ * LSP23: every profile keeps the factory it was created with, forever, because its
+ * address depends on it. Never substitute one factory for the other.
+ * - LSP23_LINKED_CONTRACTS_FACTORY (V1): existing profiles only. Its proxy salt does not
+ *   commit to the primary initialization calldata, so a predicted address can be occupied
+ *   with a different initialization.
+ * - LSP23_LINKED_CONTRACTS_FACTORY_V2: new profiles. Same ABI/events as V1. Deployed so far
+ *   on LUKSO mainnet (42) and testnet (4201) only.
  */
 export const FACTORY_ADDRESSES = {
   LSP16_UNIVERSAL_FACTORY: '0x1600016e23e25D20CA8759338BfB8A8d11563C4e',
   LSP23_LINKED_CONTRACTS_FACTORY: '0x2300000A84D25dF63081feAa37ba6b62C4c89a30',
+  LSP23_LINKED_CONTRACTS_FACTORY_V2: '0x2302222D55e2087a5e092E57e1D35Ed24C4123E3',
+};
+
+/**
+ * LSP23 deployment constants (same addresses on every chain where deployed)
+ */
+export const LSP23 = {
+  FACTORY_V1: FACTORY_ADDRESSES.LSP23_LINKED_CONTRACTS_FACTORY,
+  FACTORY_V2: FACTORY_ADDRESSES.LSP23_LINKED_CONTRACTS_FACTORY_V2,
+  UP_INIT_POST_DEPLOYMENT_MODULE: '0x000000000066093407b6704B89793beFfD0D8F00',
+  // keccak256("DeployedERC1167Proxies(address,address,(bytes32,uint256,address,bytes),(uint256,address,bytes,bool,bytes),address,bytes)")
+  DEPLOYED_ERC1167_PROXIES_TOPIC: '0xe20570ed9bda3b93eea277b4e5d975c8933fd5f85f2c824d0845ae96c55a54fe',
 };
 
 /**
@@ -386,6 +406,7 @@ export default {
   DATA_KEYS,
   CHAINS,
   FACTORY_ADDRESSES,
+  LSP23,
   ABIS,
   INTERFACE_IDS,
   OPERATION_TYPES,
